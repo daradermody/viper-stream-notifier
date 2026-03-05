@@ -63,7 +63,7 @@ class UserAlerterService : Service() {
         val notification = Notification.Builder(applicationContext, CHANNEL_ID)
             .setContentTitle("Viper is streaming")
             .setContentText("Francis Higgins is live on YouTube!")
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.viper_inverted)
             .setCategory(Notification.CATEGORY_SOCIAL)
             .setContentIntent(PendingIntent.getService(this, 0, clickNotificationIntent, PendingIntent.FLAG_IMMUTABLE))
             .setDeleteIntent(PendingIntent.getService(this, 1, dismissNotificationIntent, PendingIntent.FLAG_IMMUTABLE))

@@ -4,6 +4,7 @@ package com.ca3.viperstreamnotifier
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -40,12 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ca3.viperstreamnotifier.ui.theme.ViperStreamNotifierTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.PermissionState
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.delay
@@ -94,11 +95,77 @@ fun App() {
     }
 }
 
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun Content() {
-    var loading by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val postNotificationsPermissionState = rememberPermissionState("android.permission.POST_NOTIFICATIONS")
+    var notificationListeningPermissionGranted by remember { mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    LaunchedEffect(lifecycleState) {
+        if (lifecycleState == Lifecycle.State.RESUMED) {
+            notificationListeningPermissionGranted = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+        }
+    }
+
+    Text(
+        text = "This app listens for notifications from YouTube and alerts you when Francis Higgins starts streaming. Make sure you get " +
+                "alerts from his YouTube channel and that you've granted permissions using the buttons below.",
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
+    Spacer(modifier = Modifier.size(20.dp))
+
+    PostNotificationsPermissionButton(permissionState = postNotificationsPermissionState)
+    NotificationListenerPermissionButton(isGranted = notificationListeningPermissionGranted)
+    Spacer(modifier = Modifier.size(20.dp))
+
+    Text(
+        text = "Swiping the notification or locking the screen will stop the alert.",
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
+    Spacer(modifier = Modifier.size(150.dp))
+
+    FrancisHigginsYouTubeButton()
+    AppNotificationSettingsButton()
+    TriggerTestNotificationButton(enabled = postNotificationsPermissionState.status.isGranted && notificationListeningPermissionGranted)
+}
+
+@Composable
+fun FrancisHigginsYouTubeButton() {
+    val context = LocalContext.current
+    TextButton(
+        onClick = {
+            val channelId = "UCwDf5MzuhJlo7dtSPOlXkXA"
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, "vnd.youtube://channel/$channelId".toUri()))
+            } catch (e: ActivityNotFoundException) {
+                context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.youtube.com/channel/$channelId".toUri()))
+            }
+        },
+    ) {
+        Text(text = "Francis Higgins' YouTube channel")
+    }
+}
+
+@Composable
+fun AppNotificationSettingsButton() {
+    val context = LocalContext.current
+    TextButton(
+        onClick = {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            context.startActivity(intent)
+        }
+    ) {
+        Text(text = "Notification settings")
+    }
+}
+
+@Composable
+fun TriggerTestNotificationButton(enabled: Boolean) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(false) }
 
     fun triggerNotification() {
         loading = true
@@ -111,40 +178,19 @@ fun Content() {
         }
     }
 
-    Button(
-        modifier = Modifier
-            .height(60.dp)
-            .fillMaxWidth(),
-        enabled = !loading,
+    TextButton(
+        enabled = !loading && enabled,
         onClick = { triggerNotification() }
     ) {
-        Text(
-            fontSize = 18.sp,
-            text = if (loading) "Loading..." else "Trigger notification"
-        )
+        Text(text = if (loading) "Loading..." else "Trigger test notification")
     }
-
-    TextButton(onClick = {
-        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-        intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        context.startActivity(intent)
-    }) {
-        Text(text = "Notification settings")
-    }
-
-    Spacer(modifier = Modifier.size(100.dp))
-
-    PostNotificationsPermissionButton()
-    NotificationListenerPermissionButton()
 }
-
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun PostNotificationsPermissionButton() {
+fun PostNotificationsPermissionButton(permissionState: PermissionState) {
     val context = LocalContext.current
-    val postNotificationsPermissionState = rememberPermissionState("android.permission.POST_NOTIFICATIONS")
-    val isGranted = postNotificationsPermissionState.status.isGranted
+    val isGranted = permissionState.status.isGranted
 
     PermissionButton(
         isGranted = isGranted,
@@ -155,7 +201,7 @@ fun PostNotificationsPermissionButton() {
                 intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 context.startActivity(intent)
             } else {
-                postNotificationsPermissionState.launchPermissionRequest()
+                permissionState.launchPermissionRequest()
             }
         }
     )
@@ -163,17 +209,8 @@ fun PostNotificationsPermissionButton() {
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun NotificationListenerPermissionButton() {
+fun NotificationListenerPermissionButton(isGranted: Boolean) {
     val context = LocalContext.current
-    var isGranted by remember { mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) }
-
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    LaunchedEffect(lifecycleState) {
-        if (lifecycleState == Lifecycle.State.RESUMED) {
-            isGranted = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-        }
-    }
-
     PermissionButton(
         isGranted = isGranted,
         text = if (isGranted) "Notification listening permission granted" else "Grant notification listening permission",
