@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Viper Stream Notifier</string>
+    <string name="service_label">ViperStreamNotificationListener</string>
+</resources>
