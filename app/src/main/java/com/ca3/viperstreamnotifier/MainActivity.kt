@@ -84,9 +84,9 @@ fun App() {
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
-                    .padding(start = 32.dp, end = 32.dp, bottom = 100.dp)
+                    .padding(start = 32.dp, end = 32.dp, top = 64.dp, bottom = 32.dp)
                     .fillMaxHeight(),
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Content()
@@ -100,34 +100,37 @@ fun App() {
 fun Content() {
     val context = LocalContext.current
     val postNotificationsPermissionState = rememberPermissionState("android.permission.POST_NOTIFICATIONS")
-    var notificationListeningPermissionGranted by remember { mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) }
+    var notificationListeningGranted by remember { mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     LaunchedEffect(lifecycleState) {
         if (lifecycleState == Lifecycle.State.RESUMED) {
-            notificationListeningPermissionGranted = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+            notificationListeningGranted = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         }
     }
 
-    Text(
-        text = "This app listens for notifications from YouTube and alerts you when Francis Higgins starts streaming. Make sure you get " +
-                "alerts from his YouTube channel and that you've granted permissions using the buttons below.",
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-    )
-    Spacer(modifier = Modifier.size(20.dp))
+    Column {
+        Text(
+            text = "This app listens for notifications from YouTube and alerts you when Francis Higgins starts streaming. Make sure you get " +
+                    "alerts from his YouTube channel and that you've granted permissions using the buttons below.",
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.size(20.dp))
 
-    PostNotificationsPermissionButton(permissionState = postNotificationsPermissionState)
-    NotificationListenerPermissionButton(isGranted = notificationListeningPermissionGranted)
-    Spacer(modifier = Modifier.size(20.dp))
+        PostNotificationsPermissionButton(permissionState = postNotificationsPermissionState)
+        NotificationListenerPermissionButton(isGranted = notificationListeningGranted)
+        Spacer(modifier = Modifier.size(20.dp))
 
-    Text(
-        text = "Swiping the notification or locking the screen will stop the alert.",
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-    )
-    Spacer(modifier = Modifier.size(150.dp))
+        Text(
+            text = "Swiping the notification or locking the screen will stop the alert.",
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
 
-    FrancisHigginsYouTubeButton()
-    AppNotificationSettingsButton()
-    TriggerTestNotificationButton(enabled = postNotificationsPermissionState.status.isGranted && notificationListeningPermissionGranted)
+    Column {
+        FrancisHigginsYouTubeButton()
+        AppNotificationSettingsButton()
+        TriggerTestNotificationButton(enabled = postNotificationsPermissionState.status.isGranted && notificationListeningGranted)
+    }
 }
 
 @Composable
